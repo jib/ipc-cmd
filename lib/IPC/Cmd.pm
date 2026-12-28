@@ -1055,23 +1055,23 @@ sub run_forked {
           # or now new-line in the output of the child); dat is processed
           # according to the "protocol" of socket
           if ($str->{'protocol'} eq 'info') {
-            if ($data =~ /^spawned ([0-9]+?)\n(.*?)/so) {
-              $child_child_pid = $1;
-              $data = $2;
-            }
-            if ($data =~ /^reaped ([0-9]+?)\n(.*?)/so) {
-              $child_child_pid = undef;
-              $data = $2;
-            }
-            if ($data =~ /^[\d]+ killed with ([0-9]+?)\n(.*?)/so) {
-              $child_killed_by_signal = $1;
-              $data = $2;
-            }
-
-            # we don't expect any other data in info socket, so it's
-            # some strange violation of protocol, better know about this
-            if ($data) {
-              Carp::confess("info protocol violation: [$data]");
+            # one read can return several messages, so take them
+            # off the front of $data until there is nothing left
+            while (length($data)) {
+              if ($data =~ s/^spawned ([0-9]+)\n//) {
+                $child_child_pid = $1;
+              }
+              elsif ($data =~ s/^reaped [0-9]+\n//) {
+                $child_child_pid = undef;
+              }
+              elsif ($data =~ s/^[0-9]+ killed with ([0-9]+)\n//) {
+                $child_killed_by_signal = $1;
+              }
+              else {
+                # we don't expect any other data in info socket, so it's
+                # some strange violation of protocol, better know about this
+                Carp::confess("info protocol violation: [$data]");
+              }
             }
           }
           if ($str->{'protocol'} eq 'stdout') {

@@ -73,6 +73,42 @@ ok($r->{'stderr'} eq '', "discard_output stderr");
 ok($r->{'merged'} eq '', "discard_output merged");
 ok($r->{'err_msg'} eq '', "discard_output err_msg");
 
+# The child reports on an "info" socket, and the parent can get several
+# messages from one read.  Write them in one go to force that.
+{
+  my @killed;
+  no warnings 'redefine';
+  local *IPC::Cmd::kill_gently = sub { push @killed, $_[0] };
+
+  my $send = sub {
+    my $format = shift;
+    return sub {
+      my $info = $_[0]->{'parent_info'};
+      (my $message = $format) =~ s/PID/$$/g;
+      print $info $message;
+      return 0;
+    };
+  };
+
+  $r = run_forked($send->("spawned PID\nPID killed with 9\nreaped PID\n"));
+  is($r->{'killed_by_signal'}, 9, "signal reported when all messages arrive together");
+  is(scalar(@killed), 0, "reaped process is not killed when all messages arrive together");
+
+  @killed = ();
+  $r = run_forked($send->("spawned PID\nreaped PID\n"));
+  is($r->{'killed_by_signal'}, 0, "no signal reported for a normal exit");
+  is(scalar(@killed), 0, "reaped process is not killed after a normal exit");
+
+  @killed = ();
+  $r = run_forked($send->("spawned PID\n"));
+  is(scalar(@killed), 1, "process that was not reaped is killed");
+
+  local $SIG{'CHLD'} = 'DEFAULT';
+  ok(!eval { run_forked($send->("spawned PID\ngarbage\n")); 1 },
+    "unknown message after a known one is an error");
+  like($@, qr/^info protocol violation: \[garbage\n\]/, "error shows the unknown message");
+}
+
 my ($fh, $filename) = tempfile();
 my $one_line = "in Montenegro with Katyusha\n";
 for (my $i = 0; $i < 10240; $i++) {
