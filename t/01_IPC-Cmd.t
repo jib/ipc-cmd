@@ -49,6 +49,8 @@ push @Prefs, [ 0,             0 ],  [ 0,             0 ];
     ok( !can_run('10283lkjfdalskfjaf'), q[Not found non-existent binary] );
 }
 
+my $Perl = QUOTE() . $^X . QUOTE();
+
 {   ### list of commands and regexes matching output 
     ### XXX use " everywhere when using literal strings as commands for
     ### portability, especially on win32
@@ -56,25 +58,26 @@ push @Prefs, [ 0,             0 ],  [ 0,             0 ];
         # command                                    # output regex     # buffer
 
         ### run tests that print only to stdout
-        [ "$^X -v",                                  qr/larry\s+wall/i, 3, ],
+        [ "$Perl -v",                                qr/larry\s+wall/i, 3, ],
         [ [$^X, '-v'],                               qr/larry\s+wall/i, 3, ],
 
         ### pipes
-        [ "$^X -eprint+424 | $^X -neprint+split+2",  qr/44/,            3, ],
+        [ "$Perl -eprint+424 | $Perl -neprint+split+2",
+                                                     qr/44/,            3, ],
         [ [$^X,qw[-eprint+424 |], $^X, qw|-neprint+split+2|], 
                                                      qr/44/,            3, ],
         ### whitespace
         [ [$^X, '-eprint+shift', q|a b a|],          qr/a b a/,         3, ],
-        [ qq[$^X -eprint+shift "a b a"],             qr/a b a/,         3, ],
+        [ qq[$Perl -eprint+shift "a b a"],           qr/a b a/,         3, ],
 
         ### whitespace + pipe
         [ [$^X, '-eprint+shift', q|a b a|, q[|], $^X, qw[-neprint+split+b] ],
                                                      qr/a  a/,          3, ],
-        [ qq[$^X -eprint+shift "a b a" | $^X -neprint+split+b],
+        [ qq[$Perl -eprint+shift "a b a" | $Perl -neprint+split+b],
                                                      qr/a  a/,          3, ],
 
         ### run tests that print only to stderr
-        [ "$^X -ewarn+42",                           qr/^42 /,          4, ],
+        [ "$Perl -ewarn+42",                         qr/^42 /,          4, ],
         [ [$^X, '-ewarn+42'],                        qr/^42 /,          4, ],
     ];
 
